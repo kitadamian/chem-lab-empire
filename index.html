@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CHEM LAB EMPIRE – Imperium Chemiczne</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        chem: {
+                            green: '#16a34a',
+                            emerald: '#10b981',
+                            teal: '#14b8a6',
+                            crystal: '#0ea5e9',
+                            desert: '#d97706',
+                            dark: '#0b0f0d',
+                            panel: '#121816'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 2s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 8px rgba(14, 165, 233, 0.4)' },
+                            '100%': { boxShadow: '0 0 20px rgba(14, 165, 233, 0.85)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Niestandardowe style dla klimatu układu okresowego i płynnych animacji */
+        body {
+            transition: background-color 0.3s ease, color 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .element-box {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid currentColor;
+            font-weight: 800;
+            line-height: 1;
+            position: relative;
+        }
+        .element-num {
+            position: absolute;
+            top: 2px;
+            left: 3px;
+            font-size: 0.45rem;
+            font-weight: 600;
+            opacity: 0.85;
+        }
+        /* Pasek mini-gry syntezy */
+        #synth-cursor {
+            will-change: left;
+        }
+        /* Płynne przewijanie dla modali i listy sklepu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.6);
+        }
+        /* Efekt pulsowania tła przy wysokim zagrożeniu */
+        .high-heat-vignette {
+            box-shadow: inset 0 0 60px rgba(239, 68, 68, 0.35);
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-38px) scale(1.1); opacity: 0; }
+        }
+        .float-text {
+            animation: floatUp 0.9s ease-out forwards;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 text-slate-900 dark:bg-chem-dark dark:text-slate-100 min-h-screen flex flex-col justify-between antialiased">
+
+    <!-- Kontener na pływające powiadomienia (+$, +partie) -->
+    <div id="floating-layer" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+    <!-- Główny Wrapper -->
+    <div id="app-wrapper" class="flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-5 py-3 transition-shadow duration-500">
+
+        <!-- NAGŁÓWEK -->
+        <header class="flex items-center justify-between gap-2 pb-3 border-b border-stone-300 dark:border-emerald-900/50">
+            <!-- Logo w stylu układu okresowego -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-1">
+                    <div class="element-box w-9 h-9 sm:w-10 sm:h-10 rounded-md bg-emerald-700 text-white border-emerald-400 shadow-sm text-lg sm:text-xl">
+                        <span class="element-num">35</span>Br
+                    </div>
+                    <div class="element-box w-9 h-9 sm:w-10 sm:h-10 rounded-md bg-emerald-600 text-white border-emerald-300 shadow-sm text-lg sm:text-xl">
+                        <span class="element-num">56</span>Ba
+                    </div>
+                </div>
+                <div class="leading-tight">
+                    <h1 class="font-extrabold text-sm sm:text-lg tracking-tight text-emerald-800 dark:text-emerald-400">
+                        CHEM LAB <span class="text-sky-600 dark:text-sky-400">EMPIRE</span>
+                    </h1>
+                    <p id="location-badge" class="text-[11px] sm:text-xs font-medium text-stone-600 dark:text-stone-400 flex items-center gap-1">
+                        <span>🚐</span> Kamper na pustyni
+                    </p>
+                </div>
+            </div>
+
+            <!-- Kontrolki (Audio, Motyw, O autorze) -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Przycisk Muzyki w tle -->
+                <button id="btn-music" onclick="toggleMusic()" title="Włącz/wyłącz muzykę w tle"
+                    class="flex items-center justify-center w-9 h-9 sm:w-auto sm:px-3 rounded-xl bg-white dark:bg-chem-panel border border-stone-300 dark:border-emerald-800/60 hover:border-emerald-500 transition active:scale-95 text-xs font-semibold gap-1.5 shadow-sm">
+                    <span id="music-icon" class="text-base">🎵</span>
+                    <span class="hidden sm:inline" id="music-label">Muzyka: WYŁ</span>
+                </button>
+
+                <!-- Przycisk SFX -->
+                <button id="btn-sfx" onclick="toggleSFX()" title="Włącz/wyłącz efekty dźwiękowe"
+                    class="flex items-center justify-center w-9 h-9 rounded-xl bg-white dark:bg-chem-panel border border-stone-300 dark:border-emerald-800/60 hover:border-emerald-500 transition active:scale-95 shadow-sm">
+                    <span id="sfx-icon" class="text-base">🔊</span>
+                </button>
+
+                <!-- Przełącznik trybu ciemnego/jasnego -->
+                <button id="btn-theme" onclick="toggleTheme()" title="Przełącz tryb ciemny / jasny"
+                    class="flex items-center justify-center w-9 h-9 rounded-xl bg-white dark:bg-chem-panel border border-stone-300 dark:border-emerald-800/60 hover:border-emerald-500 transition active:scale-95 shadow-sm">
+                    <span id="theme-icon" class="text-base">☀️</span>
+                </button>
+
+                <!-- Przycisk O autorze -->
+                <button onclick="openAuthorModal()" title="Informacje o autorze"
+                    class="flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/70 transition active:scale-95 font-bold text-sm shadow-sm">
+                    i
+                </button>
+            </div>
+        </header>
+
+        <!-- PANEL ZASOBÓW (GRID) -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-3">
+            <!-- Pieniądze -->
+            <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col justify-between">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">Gotówka</span>
+                <div class="flex items-baseline justify-between mt-1">
+                    <span id="stat-money" class="font-mono font-bold text-lg sm:text-xl text-emerald-700 dark:text-emerald-400">$250</span>
+                    <span class="text-xs text-stone-400" id="stat-total-earned">💰</span>
+                </div>
+            </div>
+
+            <!-- Surowce -->
+            <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col justify-between">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">Surowce</span>
+                <div class="flex items-baseline justify-between mt-1">
+                    <span id="stat-materials" class="font-mono font-bold text-lg sm:text-xl text-amber-600 dark:text-amber-400">4</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400">szt.</span>
+                </div>
+            </div>
+
+            <!-- Gotowe partie -->
+            <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col justify-between">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">Partie kryształów</span>
+                <div class="flex items-baseline justify-between mt-1">
+                    <span id="stat-product" class="font-mono font-bold text-lg sm:text-xl text-sky-600 dark:text-sky-400">0</span>
+                    <span class="text-[11px] font-mono text-sky-600/80 dark:text-sky-300/80">💎 <span id="stat-purity">80</span>%</span>
+                </div>
+            </div>
+
+            <!-- Poziom zagrożenia (Heat) -->
+            <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">Zagrożenie</span>
+                    <span id="stat-heat-text" class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+                </div>
+                <div class="w-full h-3 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden mt-2">
+                    <div id="heat-bar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-red-600 transition-all duration-300 rounded-full" style="width: 0%;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GŁÓWNY OBSZAR: LABORATORIUM + SKLEP -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 mt-3 flex-1">
+
+            <!-- LEWA KOLUMNA: Akcje i Mini-gra Syntezy -->
+            <div class="lg:col-span-7 flex flex-col gap-3">
+
+                <!-- Panel Laboratorium / Mini-gry -->
+                <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="font-bold text-sm sm:text-base flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                            <span>🧪</span> Stanowisko Syntezy
+                        </h2>
+                        <span id="bonus-tag" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-semibold">
+                            Cena rynkowa: $<span id="stat-price">140</span>/szt.
+                        </span>
+                    </div>
+
+                    <!-- Mini-gra wyczucia czasu -->
+                    <div id="synth-minigame" class="bg-stone-100 dark:bg-black/40 border border-stone-300 dark:border-emerald-900/60 rounded-xl p-3 my-1">
+                        <p id="synth-status" class="text-xs text-center font-medium text-stone-600 dark:text-stone-300 mb-2">
+                            Naciśnij <strong class="text-sky-600 dark:text-sky-400">„Syntezuj partię”</strong>, aby rozpocząć reakcję. Zatrzymaj wskaźnik w zielonej strefie!
+                        </p>
+                        <!-- Pasek reakcji -->
+                        <div class="relative w-full h-8 bg-stone-300 dark:bg-stone-800 rounded-lg overflow-hidden border border-stone-400/40 dark:border-stone-700">
+                            <!-- Strefa idealna (turkusowa/zielona) -->
+                            <div id="synth-zone" class="absolute top-0 bottom-0 bg-emerald-500/75 dark:bg-emerald-400/70 border-x-2 border-white/80" style="left: 38%; width: 24%;"></div>
+                            <!-- Strefa perfekcyjna (niebieski kryształ) -->
+                            <div id="synth-perfect" class="absolute top-0 bottom-0 bg-sky-400/90" style="left: 46%; width: 8%;"></div>
+                            <!-- Ruchomy kursor -->
+                            <div id="synth-cursor" class="absolute top-0 bottom-0 w-2 bg-red-500 dark:bg-amber-300 shadow-[0_0_8px_rgba(255,255,255,0.8)] rounded-sm" style="left: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- 4 GŁÓWNE PRZYCISKI AKCJI (duże, wygodne na mobile) -->
+                    <div class="grid grid-cols-2 gap-2.5 mt-3">
+                        <button id="btn-buy-mat" onclick="buyMaterials()"
+                            class="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.97] text-white font-bold shadow-md transition">
+                            <span class="text-sm sm:text-base">🛒 Kup surowce</span>
+                            <span class="text-[11px] font-normal opacity-90">+2 szt. (-$<span id="mat-cost">60</span>)</span>
+                        </button>
+
+                        <button id="btn-synthesize" onclick="handleSynthesizeClick()"
+                            class="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.97] text-white font-bold shadow-md transition">
+                            <span id="synth-btn-title" class="text-sm sm:text-base">⚗️ Syntezuj partię</span>
+                            <span id="synth-btn-sub" class="text-[11px] font-normal opacity-90">Koszt: 1 surowiec</span>
+                        </button>
+
+                        <button id="btn-sell" onclick="sellProduct()"
+                            class="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.97] text-white font-bold shadow-md transition">
+                            <span class="text-sm sm:text-base">💸 Sprzedaj partie</span>
+                            <span class="text-[11px] font-normal opacity-90">Wszystkie gotowe (+Zagrożenie)</span>
+                        </button>
+
+                        <button id="btn-cool" onclick="lowerHeat()"
+                            class="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-slate-700 hover:bg-slate-600 dark:bg-stone-700 dark:hover:bg-stone-600 active:scale-[0.97] text-white font-bold shadow-md transition">
+                            <span class="text-sm sm:text-base">🧼 Obniż zagrożenie</span>
+                            <span class="text-[11px] font-normal opacity-90">-<span id="cool-amount">18</span>% (-$<span id="cool-cost">90</span>)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dziennik zdarzeń -->
+                <div class="bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-3 shadow-sm flex-1 min-h-[100px] max-h-[160px] flex flex-col">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
+                        <span>📟</span> Dziennik laboratorium
+                    </h3>
+                    <div id="game-log" class="text-xs space-y-1 overflow-y-auto pr-1 font-mono text-stone-700 dark:text-stone-300 flex-1">
+                        <!-- Wpisy generowane przez JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRAWA KOLUMNA: Sklep i Ulepszenia -->
+            <div class="lg:col-span-5 bg-white dark:bg-chem-panel border border-stone-200 dark:border-emerald-900/50 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="font-bold text-sm sm:text-base flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                        <span>🛠️</span> Rozwój & Ulepszenia
+                    </h2>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400" id="upgrades-count">0/6</span>
+                </div>
+                <div id="shop-list" class="space-y-2 overflow-y-auto max-h-[340px] lg:max-h-[400px] pr-1">
+                    <!-- Kafelki ulepszeń generowane przez JS -->
+                </div>
+            </div>
+
+        </main>
+
+        <!-- STOPKA Z INFORMACJĄ O AUTORZE -->
+        <footer class="mt-4 pt-3 border-t border-stone-300 dark:border-emerald-900/50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-600 dark:text-stone-400">
+            <div>
+                <span class="font-semibold text-emerald-700 dark:text-emerald-400">CHEM LAB EMPIRE</span> – gra strategiczna inspirowana motywem chemicznym.
+            </div>
+            <div class="flex items-center gap-2">
+                <span>Autor: <strong class="text-slate-900 dark:text-slate-100">Damian Kita</strong></span>
+                <span class="text-stone-400">|</span>
+                <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer"
+                    class="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold">
+                    linktr.ee/kitadamian
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- MODAL: LOSOWE ZDARZENIE -->
+    <div id="event-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-chem-panel border-2 border-amber-500/80 rounded-2xl max-w-md w-full p-5 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="event-icon" class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-2xl">⚠️</div>
+                <div>
+                    <span class="text-[11px] uppercase tracking-wider font-bold text-amber-600 dark:text-amber-400">Nagłe zdarzenie</span>
+                    <h3 id="event-title" class="font-bold text-lg text-slate-900 dark:text-white leading-tight">Tytuł</h3>
+                </div>
+            </div>
+            <p id="event-desc" class="text-sm text-stone-700 dark:text-stone-300 mb-4 leading-relaxed">Opis zdarzenia...</p>
+            <div id="event-choices" class="flex flex-col gap-2">
+                <!-- Przyciski decyzji -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PORAŻKA (ZAGROŻENIE 100%) -->
+    <div id="gameover-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-chem-panel border-2 border-red-600 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-3">🚨</div>
+            <h2 class="text-2xl font-extrabold text-red-600 dark:text-red-500 mb-2">Zostałeś namierzony!</h2>
+            <p class="text-sm text-stone-600 dark:text-stone-300 mb-4">
+                Poziom zagrożenia osiągnął <strong>100%</strong>. Służby otoczyły Twoje laboratorium.
+            </p>
+            <div class="bg-stone-100 dark:bg-black/40 rounded-xl p-3 mb-5 text-sm space-y-1 font-mono">
+                <div>Łączny zarobek: <strong class="text-emerald-600 dark:text-emerald-400">$<span id="go-earned">0</span></strong></div>
+                <div>Sprzedane partie: <strong class="text-sky-600 dark:text-sky-400"><span id="go-sold">0</span> szt.</strong></div>
+                <div>Najwyższa czystość: <strong class="text-amber-600 dark:text-amber-400"><span id="go-purity">0</span>%</strong></div>
+            </div>
+            <button onclick="restartGame()"
+                class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow-lg transition active:scale-95">
+                🔄 Zagraj ponownie
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: O AUTORZE -->
+    <div id="author-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeAuthorModal(event)">
+        <div class="bg-white dark:bg-chem-panel border border-emerald-500/60 rounded-2xl max-w-sm w-full p-5 shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-lg text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                    <span>👨‍💻</span> O autorze
+                </h3>
+                <button onclick="closeAuthorModal()" class="w-8 h-8 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-800 flex items-center justify-center text-lg">✕</button>
+            </div>
+            <div class="space-y-3 text-sm text-stone-700 dark:text-stone-300">
+                <p>
+                    Gra <strong>CHEM LAB EMPIRE</strong> została stworzona z myślą o płynnej rozgrywce na komputerach oraz urządzeniach mobilnych (Android, iOS).
+                </p>
+                <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3">
+                    <p class="font-semibold text-slate-900 dark:text-white">Autor: Damian Kita</p>
+                    <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 mt-1 text-emerald-700 dark:text-emerald-400 font-bold hover:underline break-all">
+                        <span>🔗</span> https://linktr.ee/kitadamian
+                    </a>
+                </div>
+                <p class="text-xs text-stone-500 dark:text-stone-400">
+                    Wszystkie dźwięki i muzyka w tle generowane są lokalnie w przeglądarce przy użyciu Web Audio API.
+                </p>
+            </div>
+            <button onclick="closeAuthorModal()"
+                class="w-full mt-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition active:scale-95">
+                Zamknij
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. ZARZĄDZANIE MOTYWEM (DARK / LIGHT MODE)
+           ========================================================= */
+        function initTheme() {
+            const saved = localStorage.getItem('cle_theme');
+            const html = document.documentElement;
+            if (saved === 'light') {
+                html.classList.remove('dark');
+                document.getElementById('theme-icon').textContent = '🌙';
+            } else {
+                html.classList.add('dark');
+                document.getElementById('theme-icon').textContent = '☀️';
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem('cle_theme', isDark ? 'dark' : 'light');
+            document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
+            playSFX('click');
+        }
+
+        /* =========================================================
+           2. SILNIK AUDIO (WEB AUDIO API – BEZ PLIKÓW ZEWNĘTRZNYCH)
+           ========================================================= */
+        let audioCtx = null;
+        let musicEnabled = false;
+        let sfxEnabled = true;
+        let musicTimer = null;
+        let musicStep = 0;
+
+        function ensureAudioCtx() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Ambientowo-westernowa pętla syntezatorowa (klimat pustynny)
+        function playMusicNote() {
+            if (!musicEnabled || !audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            // D-moll / skale pustynne (częstotliwości w Hz)
+            const bassSeq = [73.42, 73.42, 87.31, 73.42, 65.41, 65.41, 55.00, 65.41];
+            const pluckSeq = [293.66, 0, 349.23, 0, 329.63, 293.66, 220.00, 0];
+
+            const bassFreq = bassSeq[musicStep % bassSeq.length];
+            const pluckFreq = pluckSeq[musicStep % pluckSeq.length];
+
+            // Głęboki bas syntezatorowy
+            const bassOsc = audioCtx.createOscillator();
+            const bassGain = audioCtx.createGain();
+            const bassFilter = audioCtx.createBiquadFilter();
+            bassOsc.type = 'sawtooth';
+            bassOsc.frequency.setValueAtTime(bassFreq, now);
+            bassFilter.type = 'lowpass';
+            bassFilter.frequency.setValueAtTime(220, now);
+            bassGain.gain.setValueAtTime(0.06, now);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+            bassOsc.connect(bassFilter);
+            bassFilter.connect(bassGain);
+            bassGain.connect(audioCtx.destination);
+            bassOsc.start(now);
+            bassOsc.stop(now + 0.6);
+
+            // Lekko westernowy dźwięk "struny"
+            if (pluckFreq > 0) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(pluckFreq, now);
+                gain.gain.setValueAtTime(0.04, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+
+            musicStep++;
+        }
+
+        function toggleMusic() {
+            ensureAudioCtx();
+            musicEnabled = !musicEnabled;
+            const label = document.getElementById('music-label');
+            const icon = document.getElementById('music-icon');
+
+            if (musicEnabled) {
+                label.textContent = 'Muzyka: WŁ';
+                icon.textContent = '🎶';
+                playMusicNote();
+                musicTimer = setInterval(playMusicNote, 600);
+            } else {
+                label.textContent = 'Muzyka: WYŁ';
+                icon.textContent = '🎵';
+                if (musicTimer) {
+                    clearInterval(musicTimer);
+                    musicTimer = null;
+                }
+            }
+        }
+
+        function toggleSFX() {
+            sfxEnabled = !sfxEnabled;
+            document.getElementById('sfx-icon').textContent = sfxEnabled ? '🔊' : '🔇';
+        }
+
+        function playSFX(type) {
+            if (!sfxEnabled) return;
+            ensureAudioCtx();
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(280, now + 0.06);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'bubble') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.17);
+            } else if (type === 'cash') {
+                [880, 1174.66].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+                    gain.gain.setValueAtTime(0.12, now + idx * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.07);
+                    osc.stop(now + idx * 0.07 + 0.26);
+                });
+            } else if (type === 'upgrade') {
+                [440, 554.37, 659.25].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.1, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.2);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.22);
+                });
+            } else if (type === 'alarm') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.linearRampToValueAtTime(220, now + 0.2);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            }
+        }
+
+        /* =========================================================
+           3. STAN GRY I ULEPSZENIA
+           ========================================================= */
+        let state = {
+            money: 250,
+            materials: 4,
+            product: 0,
+            purity: 82,
+            bestPurity: 82,
+            heat: 0,
+            totalEarned: 0,
+            totalSold: 0,
+            actionsCount: 0,
+            basePrice: 140,
+            matCost: 60,
+            coolCost: 90,
+            coolAmount: 18,
+            locationName: 'Kamper na pustyni',
+            locationIcon: '🚐',
+            heatReduction: 0, // pasywne obniżanie zagrożenia na cykl
+            autoSynthLevel: 0,
+            purchased: []
+        };
+
+        const upgrades = [
+            {
+                id: 'ventilation',
+                name: 'Lepsza wentylacja',
+                desc: 'Zmniejsza wzrost zagrożenia podczas syntezy o 30%.',
+                cost: 180,
+                icon: '🌀',
+                effect: () => {}
+            },
+            {
+                id: 'glassware',
+                name: 'Sprzęt laboratoryjny',
+                desc: 'Zwiększa bazową czystość partii o +8% oraz cenę rynkową.',
+                cost: 320,
+                icon: '⚗️',
+                effect: () => {
+                    state.purity = Math.min(99, state.purity + 8);
+                    state.basePrice += 35;
+                }
+            },
+            {
+                id: 'assistant',
+                name: 'Pomocnik',
+                desc: 'Automatycznie wytwarza +1 partię co 10 sekund (wymaga surowców).',
+                cost: 550,
+                icon: '🧑‍🔬',
+                effect: () => {
+                    state.autoSynthLevel += 1;
+                }
+            },
+            {
+                id: 'carwash',
+                name: 'Fałszywa firma',
+                desc: 'Pranie pieniędzy: skuteczniej obniżasz zagrożenie i spada ono pasywnie.',
+                cost: 750,
+                icon: '🧼',
+                effect: () => {
+                    state.coolAmount += 10;
+                    state.heatReduction += 1;
+                }
+            },
+            {
+                id: 'laundry',
+                name: 'Przemysłowa pralnia',
+                desc: 'Przenosisz się z kampera! Cena rynkowa +$60/szt.',
+                cost: 1200,
+                icon: '🏭',
+                effect: () => {
+                    state.locationName = 'Przemysłowa pralnia';
+                    state.locationIcon = '🏭';
+                    state.basePrice += 60;
+                    state.heat = Math.max(0, state.heat - 20);
+                }
+            },
+            {
+                id: 'superlab',
+                name: 'Podziemne Superlab',
+                desc: 'Maksymalny prestiż! Czystość +6%, cena rynkowa +$120/szt.',
+                cost: 2400,
+                icon: '🧬',
+                effect: () => {
+                    state.locationName = 'Podziemne Superlab';
+                    state.locationIcon = '🧬';
+                    state.basePrice += 120;
+                    state.purity = Math.min(99.9, state.purity + 6);
+                }
+            }
+        ];
+
+        const randomEvents = [
+            {
+                icon: '🚓',
+                title: 'Kontrola na drodze',
+                desc: 'Lokalny patrol zatrzymał się niedaleko Twojego laboratorium. Jak reagujesz?',
+                choices: [
+                    {
+                        text: 'Zachowaj spokój (ryzyko wzrostu zagrożenia)',
+                        action: () => {
+                            addHeat(14);
+                            addLog('Patrol odjechał, ale wzbudziłeś podejrzenia (+14% zagrożenia).');
+                        }
+                    },
+                    {
+                        text: 'Zapłać za szybkie zatarcie śladów (-$120)',
+                        action: () => {
+                            if (state.money >= 120) {
+                                state.money -= 120;
+                                addHeat(-8);
+                                addLog('Ślady zatarte za $120 (-8% zagrożenia).');
+                            } else {
+                                addHeat(18);
+                                addLog('Brak gotówki! Zagrożenie wzrosło o +18%.');
+                            }
+                        }
+                    }
+                ]
+            },
+            {
+                icon: '💼',
+                title: 'Nowy klient – podwójna stawka!',
+                desc: 'Tajemniczy pośrednik chce kupić Twoje zapasy za +50% więcej niż cena rynkowa.',
+                choices: [
+                    {
+                        text: 'Przyjmij ofertę (+50% gotówki, +12% zagrożenia)',
+                        action: () => {
+                            if (state.product > 0) {
+                                const bonus = Math.round(calculateSellValue() * 1.5);
+                                state.money += bonus;
+                                state.totalEarned += bonus;
+                                state.totalSold += state.product;
+                                state.product = 0;
+                                addHeat(12);
+                                playSFX('cash');
+                                addLog(`Sprzedano pośrednikowi za $${bonus}!`);
+                                spawnFloat(`+$${bonus}`, 'text-emerald-400');
+                            } else {
+                                addLog('Nie miałeś gotowych partii, więc klient odszedł.');
+                            }
+                        }
+                    },
+                    {
+                        text: 'Odrzuć – zbyt duże ryzyko',
+                        action: () => {
+                            addLog('Odrzuciłeś ofertę pośrednika. Bezpieczna decyzja.');
+                        }
+                    }
+                ]
+            },
+            {
+                icon: '🌡️',
+                title: 'Awaria chłodzenia',
+                desc: 'Temperatura w reaktorze gwałtownie rośnie! Grozi to utratą czystości.',
+                choices: [
+                    {
+                        text: 'Napraw natychmiast (-$90)',
+                        action: () => {
+                            if (state.money >= 90) {
+                                state.money -= 90;
+                                addLog('Chłodzenie naprawione za $90. Czystość uratowana.');
+                            } else {
+                                state.purity = Math.max(60, state.purity - 4);
+                                addLog('Brak pieniędzy na naprawę! Czystość spadła o 4%.');
+                            }
+                        }
+                    },
+                    {
+                        text: 'Zignoruj (czystość -5%)',
+                        action: () => {
+                            state.purity = Math.max(60, state.purity - 5);
+                            addLog('Awaria obniżyła czystość produktu o 5%.');
+                        }
+                    }
+                ]
+            }
+        ];
+
+        /* =========================================================
+           4. MINI-GRA SYNTEZY (WYCZUCIE CZASU)
+           ========================================================= */
+        let isSynthesizing = false;
+        let cursorPos = 0;
+        let cursorDir = 1;
+        let synthAnimId = null;
+
+        function handleSynthesizeClick() {
+            if (!isSynthesizing) {
+                if (state.materials < 1) {
+                    addLog('Brak surowców! Kup je najpierw w sklepie.');
+                    playSFX('alarm');
+                    return;
+                }
+                startSynthesizeMinigame();
+            } else {
+                stopSynthesizeMinigame();
+            }
+        }
+
+        function startSynthesizeMinigame() {
+            isSynthesizing = true;
+            cursorPos = 0;
+            cursorDir = 1;
+            playSFX('click');
+
+            document.getElementById('synth-btn-title').textContent = '⏹ ZATRZYMAJ!';
+            document.getElementById('synth-btn-sub').textContent = 'Traf w zieloną/niebieską strefę';
+            document.getElementById('btn-synthesize').classList.replace('bg-sky-600', 'bg-amber-500');
+            document.getElementById('btn-synthesize').classList.replace('hover:bg-sky-500', 'hover:bg-amber-400');
+            document.getElementById('synth-status').textContent = 'Reakcja trwa! Naciśnij teraz, aby ustalić czystość!';
+
+            function step() {
+                if (!isSynthesizing) return;
+                cursorPos += cursorDir * 1.9;
+                if (cursorPos >= 98) {
+                    cursorPos = 98;
+                    cursorDir = -1;
+                } else if (cursorPos <= 0) {
+                    cursorPos = 0;
+                    cursorDir = 1;
+                }
+                document.getElementById('synth-cursor').style.left = cursorPos + '%';
+                synthAnimId = requestAnimationFrame(step);
+            }
+            synthAnimId = requestAnimationFrame(step);
+        }
+
+        function stopSynthesizeMinigame() {
+            isSynthesizing = false;
+            cancelAnimationFrame(synthAnimId);
+
+            document.getElementById('synth-btn-title').textContent = '⚗️ Syntezuj partię';
+            document.getElementById('synth-btn-sub').textContent = 'Koszt: 1 surowiec';
+            document.getElementById('btn-synthesize').classList.replace('bg-amber-500', 'bg-sky-600');
+            document.getElementById('btn-synthesize').classList.replace('hover:bg-amber-400', 'hover:bg-sky-500');
+
+            state.materials -= 1;
+            let produced = 1;
+            let heatGain = state.purchased.includes('ventilation') ? 5 : 8;
+
+            if (cursorPos >= 46 && cursorPos <= 54) {
+                // Perfekcyjne trafienie
+                produced = 2;
+                state.purity = Math.min(99.9, +(state.purity + 2).toFixed(1));
+                document.getElementById('synth-status').innerHTML = '<span class="text-sky-600 dark:text-sky-400 font-bold">PERFEKCYJNIE! +2 partie niebieskich kryształów (+2% czystości)</span>';
+                addLog('Perfekcyjna synteza! +2 partie, czystość ' + state.purity + '%.');
+                spawnFloat('+2 💎 PERFEKT!', 'text-sky-400');
+                playSFX('upgrade');
+            } else if (cursorPos >= 38 && cursorPos <= 62) {
+                // Dobre trafienie
+                state.purity = Math.min(99.9, +(state.purity + 0.5).toFixed(1));
+                document.getElementById('synth-status').innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-bold">Dobra reakcja! +1 partia (+0.5% czystości)</span>';
+                addLog('Udana synteza! +1 partia.');
+                spawnFloat('+1 💎', 'text-emerald-400');
+                playSFX('bubble');
+            } else {
+                // Słabe trafienie
+                state.purity = Math.max(60, +(state.purity - 2).toFixed(1));
+                heatGain += 3;
+                document.getElementById('synth-status').innerHTML = '<span class="text-amber-600 dark:text-amber-400 font-bold">Zanieczyszczona partia. +1 partia (-2% czystości)</span>';
+                addLog('Reakcja poza strefą. Czystość spadła do ' + state.purity + '%.');
+                spawnFloat('+1 (niska czystość)', 'text-amber-400');
+                playSFX('alarm');
+            }
+
+            if (state.purity > state.bestPurity) state.bestPurity = state.purity;
+            state.product += produced;
+            addHeat(heatGain);
+            checkRandomEvent();
+            updateUI();
+        }
+
+        /* =========================================================
+           5. GŁÓWNE AKCJE
+           ========================================================= */
+        function buyMaterials() {
+            if (state.money < state.matCost) {
+                addLog('Za mało gotówki na zakup surowców!');
+                playSFX('alarm');
+                return;
+            }
+            state.money -= state.matCost;
+            state.materials += 2;
+            playSFX('click');
+            addLog(`Zakupiono 2 szt. surowców (-$${state.matCost}).`);
+            spawnFloat('+2 surowce', 'text-amber-400');
+            updateUI();
+        }
+
+        function calculateSellValue() {
+            const purityMultiplier = 0.6 + (state.purity / 100) * 0.8;
+            return Math.round(state.product * state.basePrice * purityMultiplier);
+        }
+
+        function sellProduct() {
+            if (state.product < 1) {
+                addLog('Brak gotowych partii do sprzedania.');
+                playSFX('alarm');
+                return;
+            }
+            const earned = calculateSellValue();
+            const soldCount = state.product;
+            state.money += earned;
+            state.totalEarned += earned;
+            state.totalSold += soldCount;
+            state.product = 0;
+
+            const heatIncrease = Math.min(28, 6 + soldCount * 3);
+            addHeat(heatIncrease);
+            playSFX('cash');
+            addLog(`Sprzedano ${soldCount} szt. za $${earned} (+${heatIncrease}% zagrożenia).`);
+            spawnFloat(`+$${earned}`, 'text-emerald-400');
+            checkRandomEvent();
+            updateUI();
+        }
+
+        function lowerHeat() {
+            if (state.money < state.coolCost) {
+                addLog('Za mało gotówki na obniżenie zagrożenia!');
+                playSFX('alarm');
+                return;
+            }
+            if (state.heat <= 0) {
+                addLog('Poziom zagrożenia wynosi już 0%.');
+                return;
+            }
+            state.money -= state.coolCost;
+            const prevHeat = state.heat;
+            addHeat(-state.coolAmount);
+            playSFX('click');
+            addLog(`Zagrożenie obniżone z ${prevHeat}% do ${state.heat}% (-$${state.coolCost}).`);
+            spawnFloat(`-${state.coolAmount}% 🔥`, 'text-sky-400');
+            updateUI();
+        }
+
+        function buyUpgrade(id) {
+            const up = upgrades.find(u => u.id === id);
+            if (!up || state.purchased.includes(id)) return;
+            if (state.money < up.cost) {
+                addLog(`Za mało pieniędzy na: ${up.name}.`);
+                playSFX('alarm');
+                return;
+            }
+            state.money -= up.cost;
+            state.purchased.push(id);
+            up.effect();
+            playSFX('upgrade');
+            addLog(`Kupiono ulepszenie: ${up.name}!`);
+            spawnFloat(`✓ ${up.name}`, 'text-emerald-300');
+            updateUI();
+        }
+
+        function addHeat(amount) {
+            state.heat = Math.max(0, Math.min(100, Math.round(state.heat + amount)));
+            const wrapper = document.getElementById('app-wrapper');
+            if (state.heat >= 75) {
+                wrapper.classList.add('high-heat-vignette');
+                if (amount > 0) playSFX('alarm');
+            } else {
+                wrapper.classList.remove('high-heat-vignette');
+            }
+            if (state.heat >= 100) {
+                triggerGameOver();
+            }
+        }
+
+        /* =========================================================
+           6. LOSOWE ZDARZENIA I AUTOMATYZACJA
+           ========================================================= */
+        function checkRandomEvent() {
+            state.actionsCount++;
+            if (state.actionsCount % 5 === 0 && Math.random() < 0.75) {
+                const evt = randomEvents[Math.floor(Math.random() * randomEvents.length)];
+                openEventModal(evt);
+            }
+        }
+
+        function openEventModal(evt) {
+            playSFX('alarm');
+            document.getElementById('event-icon').textContent = evt.icon;
+            document.getElementById('event-title').textContent = evt.title;
+            document.getElementById('event-desc').textContent = evt.desc;
+
+            const choicesEl = document.getElementById('event-choices');
+            choicesEl.innerHTML = '';
+            evt.choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-3 rounded-xl bg-stone-100 hover:bg-emerald-100 dark:bg-stone-800 dark:hover:bg-emerald-950/70 border border-stone-300 dark:border-stone-700 font-semibold text-sm transition active:scale-[0.98]';
+                btn.textContent = c.text;
+                btn.onclick = () => {
+                    c.action();
+                    document.getElementById('event-modal').classList.add('hidden');
+                    document.getElementById('event-modal').classList.remove('flex');
+                    updateUI();
+                };
+                choicesEl.appendChild(btn);
+            });
+
+            const modal = document.getElementById('event-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // Pętla automatyczna (Pomocnik & pasywne obniżanie zagrożenia)
+        setInterval(() => {
+            if (state.heat >= 100) return;
+            if (state.autoSynthLevel > 0 && state.materials >= 1) {
+                state.materials -= 1;
+                state.product += 1;
+                addLog('Pomocnik przygotował +1 partię kryształów.');
+                updateUI();
+            }
+            if (state.heatReduction > 0 && state.heat > 0) {
+                addHeat(-state.heatReduction);
+                updateUI();
+            }
+        }, 10000);
+
+        /* =========================================================
+           7. PORAŻKA, RESTART, MODALE, POMOCNICY
+           ========================================================= */
+        function triggerGameOver() {
+            isSynthesizing = false;
+            cancelAnimationFrame(synthAnimId);
+            playSFX('alarm');
+            document.getElementById('go-earned').textContent = state.totalEarned;
+            document.getElementById('go-sold').textContent = state.totalSold;
+            document.getElementById('go-purity').textContent = state.bestPurity;
+            const modal = document.getElementById('gameover-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function restartGame() {
+            playSFX('click');
+            state = {
+                money: 250,
+                materials: 4,
+                product: 0,
+                purity: 82,
+                bestPurity: 82,
+                heat: 0,
+                totalEarned: 0,
+                totalSold: 0,
+                actionsCount: 0,
+                basePrice: 140,
+                matCost: 60,
+                coolCost: 90,
+                coolAmount: 18,
+                locationName: 'Kamper na pustyni',
+                locationIcon: '🚐',
+                heatReduction: 0,
+                autoSynthLevel: 0,
+                purchased: []
+            };
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.remove('flex');
+            document.getElementById('game-log').innerHTML = '';
+            document.getElementById('app-wrapper').classList.remove('high-heat-vignette');
+            addLog('Rozpoczęto nową grę w kamperze na pustyni. Powodzenia!');
+            updateUI();
+        }
+
+        function openAuthorModal() {
+            playSFX('click');
+            const m = document.getElementById('author-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeAuthorModal() {
+            const m = document.getElementById('author-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function addLog(msg) {
+            const logEl = document.getElementById('game-log');
+            const time = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const div = document.createElement('div');
+            div.className = 'border-b border-stone-200/60 dark:border-stone-800/70 pb-0.5';
+            div.innerHTML = `<span class="text-stone-400">[${time}]</span> ${msg}`;
+            logEl.prepend(div);
+        }
+
+        function spawnFloat(text, colorClass) {
+            const layer = document.getElementById('floating-layer');
+            const el = document.createElement('div');
+            el.className = `float-text fixed font-mono font-extrabold text-sm sm:text-base drop-shadow-md ${colorClass}`;
+            el.style.left = (35 + Math.random() * 30) + '%';
+            el.style.top = '45%';
+            el.textContent = text;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 950);
+        }
+
+        function updateUI() {
+            document.getElementById('stat-money').textContent = '$' + state.money;
+            document.getElementById('stat-materials').textContent = state.materials;
+            document.getElementById('stat-product').textContent = state.product;
+            document.getElementById('stat-purity').textContent = state.purity;
+            document.getElementById('stat-heat-text').textContent = state.heat + '%';
+            document.getElementById('heat-bar').style.width = state.heat + '%';
+            document.getElementById('location-badge').innerHTML = `<span>${state.locationIcon}</span> ${state.locationName}`;
+            document.getElementById('stat-price').textContent = state.basePrice;
+            document.getElementById('mat-cost').textContent = state.matCost;
+            document.getElementById('cool-cost').textContent = state.coolCost;
+            document.getElementById('cool-amount').textContent = state.coolAmount;
+            document.getElementById('upgrades-count').textContent = `${state.purchased.length}/${upgrades.length}`;
+
+            const heatText = document.getElementById('stat-heat-text');
+            if (state.heat >= 75) {
+                heatText.className = 'font-mono text-xs font-bold text-red-600 dark:text-red-400 animate-pulse';
+            } else if (state.heat >= 40) {
+                heatText.className = 'font-mono text-xs font-bold text-amber-600 dark:text-amber-400';
+            } else {
+                heatText.className = 'font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400';
+            }
+
+            // Render sklepu
+            const shopEl = document.getElementById('shop-list');
+            shopEl.innerHTML = '';
+            upgrades.forEach(up => {
+                const owned = state.purchased.includes(up.id);
+                const canAfford = state.money >= up.cost;
+                const card = document.createElement('div');
+                card.className = `flex items-center justify-between gap-2.5 p-2.5 rounded-xl border transition ${
+                    owned
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800/70 opacity-85'
+                        : 'bg-stone-50 dark:bg-black/30 border-stone-200 dark:border-stone-800'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <div class="text-xl mt-0.5">${up.icon}</div>
+                        <div class="min-w-0">
+                            <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">${up.name}</div>
+                            <div class="text-[11px] text-stone-600 dark:text-stone-400 leading-snug">${up.desc}</div>
+                        </div>
+                    </div>
+                    <button ${owned ? 'disabled' : ''} onclick="buyUpgrade('${up.id}')"
+                        class="shrink-0 px-3 py-2 rounded-lg font-bold text-xs transition active:scale-95 ${
+                            owned
+                                ? 'bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-200 cursor-default'
+                                : canAfford
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
+                                    : 'bg-stone-300 dark:bg-stone-800 text-stone-500 dark:text-stone-500 cursor-not-allowed'
+                        }">
+                        ${owned ? '✓ Kupione' : '$' + up.cost}
+                    </button>
+                `;
+                shopEl.appendChild(card);
+            });
+        }
+
+        // Start aplikacji
+        window.onload = function () {
+            initTheme();
+            addLog('Witaj w CHEM LAB EMPIRE! Zaczynasz w kamperze na pustyni.');
+            updateUI();
+        };
+    </script>
+</body>
+</html>
